@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Точно: лицензи (само за теб)</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;font:16px/1.55 system-ui,sans-serif;background:Canvas;color:CanvasText}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:21px;margin:30px 0 8px}
+p.w{background:#ffe9a8;color:#3b2a00;padding:10px 12px;border-radius:8px;font-weight:600}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px;border:1.5px solid #c9d3d2;border-radius:10px;background:Canvas;color:CanvasText}
+textarea{min-height:96px;font:13px/1.4 ui-monospace,monospace}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#00a862;color:#04140c;font:inherit;font-weight:700;cursor:pointer;margin-top:12px}
+button.o{background:transparent;border:1.5px solid currentColor;color:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>Лицензи за „Точно“</h1>
+<p>Тази страница работи без интернет на твоя компютър. Отваря се с двойно кликване в Chrome или Edge. Не я качвай в сайта.</p>
+<p class="w">Частният ключ е единственото, с което се издават лицензи. Пази го като парола: ако изтече, всеки може да си прави лицензи. Ако го загубиш, трябват нови ключове и нови лицензи за всички.</p>
+
+<h2>1. Създай ключове (веднъж)</h2>
+<button id="gen">Създай ключове</button>
+<label for="pub">Публичен ключ: постави го в <code>public/config.js</code> на мястото на <code>null</code></label>
+<textarea id="pub" readonly></textarea>
+<button class="o" id="cpub">Копирай публичния ключ</button>
+<label for="priv">Частен ключ: запази го на сигурно място</label>
+<textarea id="priv" readonly></textarea>
+<button class="o" id="spriv">Изтегли частния ключ като файл</button>
+
+<h2>2. Издай лиценз на клиент</h2>
+<label for="pk">Частен ключ (постави съдържанието на файла)</label>
+<textarea id="pk"></textarea>
+<div class="row">
+ <div><label for="org">Клиент</label><input id="org" placeholder="напр. Склад Иванов ЕООД"></div>
+ <div><label for="exp">Валиден до</label><input id="exp" type="date"></div>
+</div>
+<button id="sign">Издай лиценз</button>
+<label for="out">Лицензен ключ за клиента</label>
+<textarea id="out" readonly></textarea>
+<button class="o" id="cout">Копирай лиценза</button>
+<p id="lid"></p>
+<p>Номерът на лиценза (L-…) ти трябва, ако искаш да го спреш: добавяш го в променливата <code>REVOKED</code> в Netlify. Запиши номера, клиента и датата в своя таблица.</p>
+</main>
+<script>
+// Копие на public/license.js, вградено, за да работи страницата от файл без сървър.
+// Проверка на лиценз: ECDSA P-256 / SHA-256. Работи в браузъра и в Node 18+ (сървърната функция).
+// Формат на лиценза: base64url(JSON) + "." + base64url(подпис, 64 байта)
+// JSON: { "id": "L-...", "org": "Име на клиента", "exp": "2027-01-31", "seats": 1 }
+
+const b64u = {
+  enc: (buf) => {
+    let s = '';
+    new Uint8Array(buf).forEach((b) => (s += String.fromCharCode(b)));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  dec: (str) => {
+    const s = atob(str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  },
+};
+
+const ALG = { name: 'ECDSA', namedCurve: 'P-256' };
+const SIG = { name: 'ECDSA', hash: 'SHA-256' };
+
+// Връща { ok, reason, data }. reason: 'format' | 'signature' | 'expired' | 'revoked'
+async function verifyLicense(lic, publicJwk, today = new Date()) {
+  try {
+    const [p, s] = String(lic || '').trim().split('.');
+    if (!p || !s) return { ok: false, reason: 'format' };
+    const key = await crypto.subtle.importKey('jwk', publicJwk, ALG, false, ['verify']);
+    const good = await crypto.subtle.verify(SIG, key, b64u.dec(s), new TextEncoder().encode(p));
+    if (!good) return { ok: false, reason: 'signature' };
+    const data = JSON.parse(new TextDecoder().decode(b64u.dec(p)));
+    if (!data.id || !data.exp) return { ok: false, reason: 'format' };
+    // Лицензът важи до края на деня „exp“ (UTC).
+    if (today.getTime() > Date.parse(data.exp + 'T23:59:59Z')) return { ok: false, reason: 'expired', data };
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, reason: 'format' };
+  }
+}
+
+async function signLicense(data, privateJwk) {
+  const key = await crypto.subtle.importKey('jwk', privateJwk, ALG, false, ['sign']);
+  const p = b64u.enc(new TextEncoder().encode(JSON.stringify(data)));
+  const s = await crypto.subtle.sign(SIG, key, new TextEncoder().encode(p));
+  return p + '.' + b64u.enc(s);
+}
+
+async function makeKeys() {
+  const k = await crypto.subtle.generateKey(ALG, true, ['sign', 'verify']);
+  return {
+    publicJwk: await crypto.subtle.exportKey('jwk', k.publicKey),
+    privateJwk: await crypto.subtle.exportKey('jwk', k.privateKey),
+  };
+}
+
+const $ = (id) => document.getElementById(id);
+const d = new Date(); d.setMonth(d.getMonth() + 1); $('exp').value = d.toISOString().slice(0, 10);
+const copy = async (id, btn) => { try { await navigator.clipboard.writeText($(id).value); btn.textContent = 'Копирано'; } catch (e) { $(id).select(); btn.textContent = 'Копирай с Ctrl+C'; } };
+$('gen').onclick = async () => {
+  if ($('priv').value && !confirm('Нови ключове правят всички стари лицензи невалидни. Продължаваш ли?')) return;
+  const k = await makeKeys();
+  const { kty, crv, x, y } = k.publicJwk;
+  $('pub').value = JSON.stringify({ kty, crv, x, y });
+  $('priv').value = JSON.stringify(k.privateJwk);
+  $('pk').value = $('priv').value;
+};
+$('cpub').onclick = (e) => copy('pub', e.target);
+$('cout').onclick = (e) => copy('out', e.target);
+$('spriv').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('priv').value], { type: 'application/json' }));
+  a.download = 'tochno-chasten-kluch.json'; a.click();
+};
+$('sign').onclick = async () => {
+  try {
+    const jwk = JSON.parse($('pk').value);
+    if (!$('org').value.trim() || !$('exp').value) { alert('Попълни клиент и дата.'); return; }
+    const id = 'L-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    $('out').value = await signLicense({ id, org: $('org').value.trim(), exp: $('exp').value, seats: 1 }, jwk);
+    $('lid').textContent = `Номер на лиценза: ${id} · ${$('org').value.trim()} · до ${$('exp').value}`;
+  } catch (e) { alert('Частният ключ не е валиден. Постави цялото съдържание на файла.'); }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "tochno",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Точно: брояч за инвентаризация (PWA + Netlify функции)"
+}

@@ -1,0 +1,6 @@
+{
+  "appId": "bg.tochno.app",
+  "appName": "Точно",
+  "webDir": "public",
+  "server": { "androidScheme": "https" }
+}
