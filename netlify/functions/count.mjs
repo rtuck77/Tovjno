@@ -17,7 +17,36 @@ export async function checkServerLicense(license) {
   return v;
 }
 
-const REASON = { format: 'Невалиден лиценз.', signature: 'Невалиден лиценз.', expired: 'Лицензът е изтекъл.', revoked: 'Лицензът е спрян.' };
+
+// Общо за всички AI функции: праща снимката и указанието към Claude и връща разчетения JSON.
+// Снимката не се записва никъде; в дневника отива само кодът на грешката.
+export async function askClaude(image, text, maxTokens = 4000) {
+  const key = env('ANTHROPIC_API_KEY');
+  if (!key) return { status: 500, error: 'Сървърът не е настроен: липсва ANTHROPIC_API_KEY.' };
+  const r = await fetch(env('ANTHROPIC_URL', 'https://api.anthropic.com/v1/messages'), {
+    method: 'POST',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: env('MODEL', 'claude-sonnet-5-5'),
+      max_tokens: maxTokens,
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
+        { type: 'text', text },
+      ] }],
+    }),
+  });
+  if (!r.ok) {
+    console.error('Anthropic API', r.status);
+    return { status: 502, error: r.status === 429 ? 'Твърде много заявки. Опитай след малко.' : 'AI услугата не отговори. Опитай пак.' };
+  }
+  const data = await r.json();
+  const t = (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+  const m = t.match(/\{[\s\S]*\}/);
+  if (!m) return { status: 502, error: 'AI върна неразбираем отговор. Опитай пак.' };
+  try { return { out: JSON.parse(m[0]) }; } catch (e) { return { status: 502, error: 'AI върна неразбираем отговор. Опитай пак.' }; }
+}
+
+export const REASON = { format: 'Невалиден лиценз.', signature: 'Невалиден лиценз.', expired: 'Лицензът е изтекъл.', revoked: 'Лицензът е спрян.' };
 
 function prompt(what) {
   return `Ти си брояч за складова инвентаризация. Преброй ${what ? `всеки отделен обект от вида: "${what.slice(0, 120)}"` : 'всеки отделен екземпляр от основния повтарящ се артикул'} на снимката. Брой всеки видим екземпляр точно веднъж, включително частично видимите по краищата. Не брой отражения, сенки или различни артикули.
@@ -39,32 +68,10 @@ export default async (req) => {
   if (typeof image !== 'string' || image.length < 100) return json(400, { error: 'Липсва снимка.' });
   if (image.length > 7_000_000) return json(413, { error: 'Снимката е твърде голяма.' });
 
-  const key = env('ANTHROPIC_API_KEY');
-  if (!key) return json(500, { error: 'Сървърът не е настроен: липсва ANTHROPIC_API_KEY.' });
-
-  const r = await fetch(env('ANTHROPIC_URL', 'https://api.anthropic.com/v1/messages'), {
-    method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: env('MODEL', 'claude-sonnet-5-5'),
-      max_tokens: 4000,
-      messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } },
-        { type: 'text', text: prompt(typeof item === 'string' ? item : '') },
-      ] }],
-    }),
-  });
-  if (!r.ok) {
-    const t = await r.text().catch(() => '');
-    console.error('Anthropic API', r.status, t.slice(0, 500));
-    return json(502, { error: r.status === 429 ? 'Твърде много заявки. Опитай след малко.' : 'AI услугата не отговори. Опитай пак.' });
-  }
-  const data = await r.json();
-  const text = (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return json(502, { error: 'AI върна неразбираем отговор. Опитай пак.' });
+  const got = await askClaude(image, prompt(typeof item === 'string' ? item : ''));
+  if (got.error) return json(got.status, { error: got.error });
   try {
-    const out = JSON.parse(m[0]);
+    const out = got.out;
     return json(200, {
       item: String(out.item || ''), count: +out.count || 0, confidence: +out.confidence || 0, note: String(out.note || ''),
       points: (Array.isArray(out.points) ? out.points : []).slice(0, 500).map((p) => ({ x: +p.x, y: +p.y, u: p.u ? 1 : 0 })),

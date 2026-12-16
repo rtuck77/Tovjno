@@ -1,6 +1,7 @@
 import { PUBLIC_KEY_JWK, SPOT_CHECK_RATE, API_BASE } from './config.js';
 import { verifyLicense } from './license.js';
 import * as C from './capture.js';
+import { initLabels } from './labels.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,15 +65,18 @@ function showMode() {
   $('count').textContent = mode === 'local' ? 'AI е изключен' : 'Преброй с AI';
   canCount();
 }
-$('mode').onchange = () => { mode = $('mode').value; ls.set('tochno.mode', mode); showMode(); };
+const modeCbs = [];
+$('mode').onchange = () => { mode = $('mode').value; ls.set('tochno.mode', mode); showMode(); modeCbs.forEach((f) => f()); };
 
 /* ================= Хранилище ================= */
 let dbp = null;
 const idb = () => (dbp ||= new Promise((res, rej) => {
-  const r = indexedDB.open('tochno', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('counts', { keyPath: 'id' });
+  const r = indexedDB.open('tochno', 2);
+  r.onupgradeneeded = () => { const d = r.result; ['counts', 'labels'].forEach((n) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); }); };
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
 }));
+async function allLabels() { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('labels').objectStore('labels').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function putLabel(r) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('labels', 'readwrite'); t.objectStore('labels').put(r); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 async function allRecs() { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('counts').objectStore('counts').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function putRec(r) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('counts', 'readwrite'); t.objectStore('counts').put(r); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 
@@ -159,11 +163,12 @@ function resetImage() {
 }
 
 /* ================= Камера ================= */
-let cam = null, stopTilt = null;
-async function openCam(perm) {
+let cam = null, stopTilt = null, camTarget = null; // camTarget: кой раздел чака снимката
+async function openCam(perm, target = null) {
+  camTarget = target;
   if (readOnly) return;
   $('camv').hidden = false; $('tilt').textContent = 'Наклон: —'; $('tilt').className = '';
-  $('czone').textContent = 'Зона: ' + ($('loc').value.trim() || 'без име');
+  $('czone').textContent = 'Зона: ' + ((camTarget ? $('lzone').value : $('loc').value).trim() || 'без име');
   const g = $('ghost'); g.hidden = $('ghostl').hidden = !lastShot;
   if (lastShot) { // ивица от предишния кадър за подравняване; не влиза в новата снимка
     const sw = Math.round(lastShot.width * 0.16); g.width = sw; g.height = lastShot.height;
@@ -185,17 +190,18 @@ async function openCam(perm) {
     msg((e.name === 'NotAllowedError' ? 'Няма разрешение за камерата. Разреши я в настройките на браузъра.' : e.message) + ' Можеш да ползваш „От галерията“.');
   }
 }
-function closeCam() { try { cam?.stop(); } catch (e) {} cam = null; stopTilt?.(); stopTilt = null; $('camv').hidden = true; }
+function closeCam() {
+  camTarget = null; try { cam?.stop(); } catch (e) {} cam = null; stopTilt?.(); stopTilt = null; $('camv').hidden = true; }
 // askTilt() трябва да е първото нещо след докосването, иначе iPhone отказва разрешението.
-$('cam').onclick = () => openCam(C.askTilt());
-$('retake').onclick = () => { const p = C.askTilt(); resetImage(); openCam(p); };
+$('cam').onclick = () => openCam(C.askTilt(), null);
+$('retake').onclick = () => { const p = C.askTilt(); resetImage(); openCam(p, null); };
 $('camx').onclick = closeCam;
 $('torch').onclick = async () => { const on = !$('torch').classList.contains('on'); if (await cam?.setTorch(on)) $('torch').classList.toggle('on', on); };
 $('shoot').onclick = async () => {
   if (!cam) return;
   $('shoot').disabled = true;
   if (!cam.live || !(await cam.nextFrame(1500))) { $('tilt').textContent = 'Образът е застинал. Затвори камерата и я отвори отново.'; $('tilt').className = ''; return; }
-  try { const b = await C.burst(cam, $('vid')); closeCam(); await setImage(b.canvas, 'camera'); }
+  try { const b = await C.burst(cam, $('vid')); const t = camTarget; closeCam(); if (t) t(b.canvas); else await setImage(b.canvas, 'camera'); }
   catch (e) { msg('Снимката не стана: ' + (e.message || e)); }
   $('shoot').disabled = false;
 };
@@ -417,24 +423,42 @@ function csvText(sep) {
     ...rs.map((r, i) => [i + 1, r.client, r.item, r.loc, r.exp ?? '', r.cnt, r.unit || 'бр.', r.unconf ? `непотвърден${r.pend ? ` (${r.pend} за проверка)` : ''}` : 'потвърден', r.ai == null ? 'ръчно' : 'AI + проверка', r.exp == null ? '' : r.cnt - r.exp, r.chk ?? '', r.who,
       new Date(r.t).toLocaleString('bg-BG'), photoWord(r), (r.q || []).map((k) => QW[k] || k).join(', ') + (r.ovr ? ' (продължено въпреки това)' : ''), MW[r.mode] || '', r.ph || '', r.h].map(q).join(sep))].join('\r\n');
 }
-$('csv').onclick = async () => {
-  const b = new Blob(['﻿' + csvText(';')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'), f = $('flt').value || 'vsichki';
-  const name = `opis-${f.replace(/[^\p{L}\p{N}]+/gu, '-')}-${new Date().toISOString().slice(0, 10)}.csv`;
-  // В APK-то браузърното изтегляне не работи: файлът се записва и се отваря менюто „Сподели“ (имейл, Viber, Drive).
+$('csv').onclick = () => {
+  const f = $('flt').value || 'vsichki';
+  shareFile(new Blob(['\ufeff' + csvText(';')], { type: 'text/csv;charset=utf-8' }), `opis-${f.replace(/[^\p{L}\p{N}]+/gu, '-')}-${new Date().toISOString().slice(0, 10)}.csv`, 'Инвентаризационен опис');
+};
+// Сваляне на файл. В APK-то браузърното сваляне не работи: файлът се записва и се отваря „Сподели“ (имейл, Viber, Drive).
+async function shareFile(b, name, title) {
   const P = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins;
   if (P?.Filesystem && P?.Share) {
     try {
-      const data = await toB64(b);
-      const w = await P.Filesystem.writeFile({ path: name, data, directory: 'CACHE' });
-      await P.Share.share({ title: 'Инвентаризационен опис', files: [w.uri] });
-    } catch (e) { msg('Описът не се сподели: ' + (e.message || e) + ' Ползвай „Копирай“.'); }
+      const w = await P.Filesystem.writeFile({ path: name, data: await toB64(b), directory: 'CACHE' });
+      await P.Share.share({ title, files: [w.uri] });
+    } catch (e) { msg('Файлът не се сподели: ' + (e.message || e)); }
     return;
   }
-  a.href = URL.createObjectURL(b); a.download = name;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-};
+}
 $('copy').onclick = async (e) => { try { await navigator.clipboard.writeText(csvText('\t')); e.target.textContent = 'Копирано'; } catch (x) { e.target.textContent = 'Не се копира'; } };
+
+/* ================= Общо за AI заявките ================= */
+async function api(path, body) {
+  if (window.Capacitor && !API_BASE) throw new Error('В това APK не е зададен адрес на сървъра, затова AI не работи. Ръчната работа е налична.');
+  if (!online()) throw new Error('Няма интернет.');
+  const resp = await fetch(API_BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ license, ...body }) });
+  const r = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(r.error || `грешка ${resp.status}`);
+  return r;
+}
+
+/* ================= Раздели ================= */
+function tab(k) {
+  $('paneC').hidden = k !== 'c'; $('paneL').hidden = k !== 'l';
+  $('tabc').classList.toggle('on', k === 'c'); $('tabl').classList.toggle('on', k === 'l');
+  ls.set('tochno.tab', k);
+}
+$('tabc').onclick = () => tab('c'); $('tabl').onclick = () => tab('l');
 
 /* ================= Старт ================= */
 async function start() {
@@ -442,6 +466,9 @@ async function start() {
   if (licState.data) $('lic').textContent = `Лиценз: ${licState.data.org || ''} · до ${licState.data.exp}`;
   if (readOnly) ['save', 'msave', 'count', 'demo', 'cam'].forEach((k) => ($(k).disabled = true));
   showMode();
+  tab(ls.get('tochno.tab', 'c'));
+  initLabels({ $, esc, getMode: () => mode, onMode: (f) => modeCbs.push(f), confirmSend, jpeg, toB64, api, openCam, shareFile, putLabel, allLabels, readOnly: () => readOnly });
+  if (readOnly) ['lcam', 'lai', 'lsave'].forEach((k) => ($(k).disabled = true));
   try { recs = await allRecs(); } catch (e) { msg('Хранилището на устройството не е достъпно.'); recs = []; }
   table(); canCount();
 }

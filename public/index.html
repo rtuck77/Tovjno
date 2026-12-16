@@ -54,7 +54,21 @@ header h1{font-size:clamp(26px,5vw,36px)}
 #cam{min-height:64px;font-size:18px;padding:0 28px}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .tools button{min-height:44px;font-size:15px}
-#qual{list-style:none;padding:0;margin:10px 0 0}
+.tabs{display:flex;gap:8px;padding-top:14px}
+.tabs button{flex:1;max-width:220px;min-height:52px;font-size:17px}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+#qual,#lqual{list-style:none;padding:0;margin:10px 0 0}
+#lqual li{padding:8px 12px;border-radius:10px;margin-top:6px;background:light-dark(#fff1cc,#3a2a00);color:light-dark(#3b2a00,#ffe1a0);font-weight:600;font-size:15px}
+#lqual li.block{background:light-dark(#fde3e0,#3b1210);color:var(--red)}
+#lqual li.good{background:var(--mist);color:var(--g)}
+#lcv{width:100%;height:auto;display:block;touch-action:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;font-weight:700;font-size:15px}
+.sum{font-weight:700;font-size:17px}
+.ltext{min-height:40px;font-size:15px}
+#lhist{list-style:none;padding:0;margin:0}
+#lhist li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+#lhist img{width:120px;border-radius:8px}
+#lhist button{min-height:40px;font-size:14px;margin-top:6px}
 #qual li{padding:8px 12px;border-radius:10px;margin-top:6px;background:light-dark(#fff1cc,#3a2a00);color:light-dark(#3b2a00,#ffe1a0);font-weight:600;font-size:15px}
 #qual li.block{background:light-dark(#fde3e0,#3b1210);color:var(--red)}
 #qual li.good{background:var(--mist);color:var(--g)}
@@ -144,6 +158,8 @@ code{font-size:13px;color:var(--mut)}
 </section>
 
 <div id="main" hidden>
+<nav class="w tabs"><button id="tabc" class="on">Броене</button><button id="tabl">Етикети</button></nav>
+<div id="paneC">
 <main class="w app">
  <div>
   <div class="stage">
@@ -201,19 +217,7 @@ code{font-size:13px;color:var(--mut)}
  </div>
 </main>
 
-<dialog id="chk">
- <h2>Контролна проверка</h2>
- <p>Това записване е избрано на случаен принцип. Преброй ръчно и впиши броя. Така се изчислява доказаната точност.</p>
- <input id="man" type="number" inputmode="numeric" min="0" aria-label="Ръчен брой">
- <div class="acts"><button class="gr" id="chkok">Запиши</button><button id="chkno">Пропусни</button></div>
-</dialog>
 
-<dialog id="send">
- <h2>Изпращане за AI броене</h2>
- <p>Точно тази картинка ще бъде изпратена. Нищо друго от снимката не напуска устройството. Сървърът не я записва.</p>
- <img id="sendimg" alt="Картинката, която ще бъде изпратена">
- <div class="acts"><button class="gr" id="sendok">Изпрати</button><button id="sendno">Отказ</button></div>
-</dialog>
 
 <section class="band"><div class="w stats">
  <div><div class="big acc" id="sAcc">—</div><span id="sAccL">Доказана точност: още няма контролни проверки</span></div>
@@ -232,6 +236,61 @@ code{font-size:13px;color:var(--mut)}
  <p class="note">Данните се пазят само на това устройство. Свали описа редовно. Всеки запис има отпечатък (SHA-256), свързан с предишния, така че по-късна промяна се открива с „Провери целостта“. Снимките се прерисуват, затова не носят GPS и данни за устройството.</p>
 </section>
 </div>
+
+<div id="paneL" hidden>
+<main class="w app">
+ <div>
+  <div class="stage">
+   <div class="empty" id="lempty">
+    <p>Снимай рафта отпред така, че да се виждат и продуктите, и етикетите под тях. Текстът на етикетите трябва да се чете.</p>
+    <div class="acts">
+     <button class="gr" id="lcam">Отвори камерата</button>
+     <label class="file">От галерията<input type="file" id="lfile" accept="image/*"></label>
+    </div>
+   </div>
+   <canvas id="lcv" hidden></canvas>
+  </div>
+  <ul id="lqual" class="qual"></ul>
+  <div class="tools" id="ltools" hidden>
+   <button class="p" id="lai" disabled>Свържи с AI</button>
+   <button id="lman">Ръчна връзка</button>
+   <button id="lblur">Замажи част</button>
+   <button id="lover" hidden>Продължи въпреки това</button>
+   <button id="lnew">Нова снимка</button>
+  </div>
+  <p class="hint" id="ltip"></p>
+  <p id="lst" role="status"></p>
+ </div>
+ <div>
+  <label for="lzone">Рафт / зона</label><input id="lzone" placeholder="напр. Напитки, рафт 4">
+  <p class="hint">Клиентът и служителят се взимат от раздел „Броене“.</p>
+  <div class="legend"><span style="color:#00a862">✓ съвпада</span><span style="color:#c98500">? провери</span><span style="color:#d93025">✕ без продукт / без етикет</span></div>
+  <p id="lsum" class="sum"></p>
+  <div class="acts"><button class="gr" id="lsave" disabled>Запиши проверката</button><button id="lexport" disabled>Изображение със стрелките</button></div>
+ </div>
+</main>
+<section class="w log">
+ <h2>Етикети на тази снимка</h2>
+ <div class="scroll"><table class="stack"><thead><tr><th>№</th><th>Етикет</th><th>Цена</th><th>Продукт</th><th>Статус</th></tr></thead><tbody id="lrows"><tr><td colspan="5">Още няма етикети.</td></tr></tbody></table></div>
+ <h2 style="margin-top:28px">Записани проверки</h2>
+ <div class="acts" style="margin:0 0 12px"><button id="lcsv">Отчет за Excel</button></div>
+ <ul id="lhist"></ul>
+</section>
+</div>
+</div>
+
+<dialog id="chk">
+ <h2>Контролна проверка</h2>
+ <p>Това записване е избрано на случаен принцип. Преброй ръчно и впиши броя. Така се изчислява доказаната точност.</p>
+ <input id="man" type="number" inputmode="numeric" min="0" aria-label="Ръчен брой">
+ <div class="acts"><button class="gr" id="chkok">Запиши</button><button id="chkno">Пропусни</button></div>
+</dialog>
+<dialog id="send">
+ <h2>Изпращане за AI броене</h2>
+ <p>Точно тази картинка ще бъде изпратена. Нищо друго от снимката не напуска устройството. Сървърът не я записва.</p>
+ <img id="sendimg" alt="Картинката, която ще бъде изпратена">
+ <div class="acts"><button class="gr" id="sendok">Изпрати</button><button id="sendno">Отказ</button></div>
+</dialog>
 
 <script type="module" src="app.js"></script>
 </body>
