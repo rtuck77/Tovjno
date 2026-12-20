@@ -30,6 +30,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Тестове (ако паднат, APK не се построява)
+        run: node --test tests/*.test.mjs
+
       - name: Адрес на сървъра за AI броене
         env:
           API_BASE: ${{ inputs.api_base || vars.API_BASE }}

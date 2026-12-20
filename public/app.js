@@ -2,6 +2,7 @@ import { PUBLIC_KEY_JWK, SPOT_CHECK_RATE, API_BASE } from './config.js';
 import { verifyLicense } from './license.js';
 import * as C from './capture.js';
 import { initLabels } from './labels.js';
+import { initRecon } from './recon.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,12 +72,15 @@ $('mode').onchange = () => { mode = $('mode').value; ls.set('tochno.mode', mode)
 /* ================= Хранилище ================= */
 let dbp = null;
 const idb = () => (dbp ||= new Promise((res, rej) => {
-  const r = indexedDB.open('tochno', 2);
-  r.onupgradeneeded = () => { const d = r.result; ['counts', 'labels'].forEach((n) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); }); };
+  const r = indexedDB.open('tochno', 3);
+  r.onupgradeneeded = () => { const d = r.result; ['counts', 'labels', 'lists'].forEach((n) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); }); };
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
 }));
 async function allLabels() { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('labels').objectStore('labels').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function putLabel(r) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('labels', 'readwrite'); t.objectStore('labels').put(r); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function getList(id) { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('lists').objectStore('lists').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
+async function putList(r) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('lists', 'readwrite'); t.objectStore('lists').put(r); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+const recsCbs = [];
 async function allRecs() { const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('counts').objectStore('counts').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
 async function putRec(r) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('counts', 'readwrite'); t.objectStore('counts').put(r); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 
@@ -357,6 +361,7 @@ async function commit(chk, man) {
   msg(has ? (kept ? 'Записано. Снимката е пазена като доказателство.' : 'Записано. Снимката е изтрита, остава само отпечатъкът ѝ.') : 'Записано.');
   $('exp').value = ''; $('mcnt').value = ''; $('hid').value = 'no';
   resetImage(); // следващият запис никога не наследява чужда снимка
+  $('itemhint').textContent = '';
   if (isMan) { $('item').value = ''; $('item').focus(); }
 }
 function maybeCheck(man) { if (Math.random() < SPOT_CHECK_RATE) { pendingManual = man; $('man').value = ''; $('chk').showModal(); $('man').focus(); } else commit(null, man); }
@@ -401,6 +406,7 @@ function table() {
   $('sN').textContent = all.length;
   const ex = all.filter((r) => r.exp != null);
   $('sM').textContent = ex.length ? Math.round(ex.filter((r) => r.cnt === r.exp).length / ex.length * 100) + '%' : '—';
+  recsCbs.forEach((f) => f());
 }
 
 $('ver').onclick = async () => {
@@ -454,11 +460,11 @@ async function api(path, body) {
 
 /* ================= Раздели ================= */
 function tab(k) {
-  $('paneC').hidden = k !== 'c'; $('paneL').hidden = k !== 'l';
-  $('tabc').classList.toggle('on', k === 'c'); $('tabl').classList.toggle('on', k === 'l');
+  $('paneC').hidden = k !== 'c'; $('paneL').hidden = k !== 'l'; $('paneR').hidden = k !== 'r';
+  $('tabc').classList.toggle('on', k === 'c'); $('tabl').classList.toggle('on', k === 'l'); $('tabr').classList.toggle('on', k === 'r');
   ls.set('tochno.tab', k);
 }
-$('tabc').onclick = () => tab('c'); $('tabl').onclick = () => tab('l');
+$('tabc').onclick = () => tab('c'); $('tabl').onclick = () => tab('l'); $('tabr').onclick = () => tab('r');
 
 /* ================= Старт ================= */
 async function start() {
@@ -468,7 +474,8 @@ async function start() {
   showMode();
   tab(ls.get('tochno.tab', 'c'));
   initLabels({ $, esc, getMode: () => mode, onMode: (f) => modeCbs.push(f), confirmSend, jpeg, toB64, api, openCam, shareFile, putLabel, allLabels, readOnly: () => readOnly });
-  if (readOnly) ['lcam', 'lai', 'lsave'].forEach((k) => ($(k).disabled = true));
+  initRecon({ $, esc, getMode: () => mode, onMode: (f) => modeCbs.push(f), onRecs: (f) => recsCbs.push(f), getRecs: () => recs, confirmSend, jpeg, toB64, api, openCam, shareFile, getList, putList });
+  if (readOnly) ['lcam', 'lai', 'lsave', 'rcam'].forEach((k) => ($(k).disabled = true));
   try { recs = await allRecs(); } catch (e) { msg('Хранилището на устройството не е достъпно.'); recs = []; }
   table(); canCount();
 }

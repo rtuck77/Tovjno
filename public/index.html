@@ -57,6 +57,13 @@ header h1{font-size:clamp(26px,5vw,36px)}
 .tabs{display:flex;gap:8px;padding-top:14px}
 .tabs button{flex:1;max-width:220px;min-height:52px;font-size:17px}
 .tabs button.on{background:var(--ink);color:var(--bg)}
+#rpastetext{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font:15px/1.4 ui-monospace,monospace}
+#rlist input,#rrows select{min-height:40px;font-size:15px}
+#rlist button{min-height:40px;padding:0 12px}
+#rlist tr.weak input{background:light-dark(#fff1cc,#3a2a00)}
+.rsum{display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;font-size:17px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+#itemhint{display:block;min-height:20px;margin-top:4px}
 #qual,#lqual{list-style:none;padding:0;margin:10px 0 0}
 #lqual li{padding:8px 12px;border-radius:10px;margin-top:6px;background:light-dark(#fff1cc,#3a2a00);color:light-dark(#3b2a00,#ffe1a0);font-weight:600;font-size:15px}
 #lqual li.block{background:light-dark(#fde3e0,#3b1210);color:var(--red)}
@@ -158,7 +165,7 @@ code{font-size:13px;color:var(--mut)}
 </section>
 
 <div id="main" hidden>
-<nav class="w tabs"><button id="tabc" class="on">Броене</button><button id="tabl">Етикети</button></nav>
+<nav class="w tabs"><button id="tabc" class="on">Броене</button><button id="tabr">Сверка</button><button id="tabl">Етикети</button></nav>
 <div id="paneC">
 <main class="w app">
  <div>
@@ -198,7 +205,7 @@ code{font-size:13px;color:var(--mut)}
 
  <div>
   <label for="cli">Клиент / обект</label><input id="cli" placeholder="напр. Склад Иванов, ул. Индустриална 5">
-  <label for="item">Артикул</label><input id="item" placeholder="напр. Тръба PVC Ø50">
+  <label for="item">Артикул</label><input id="item" list="itemlist" autocomplete="off" placeholder="напр. Тръба PVC Ø50"><datalist id="itemlist"></datalist><small id="itemhint" class="hint"></small>
   <div class="two">
    <div><label for="loc">Локация / зона</label><input id="loc" placeholder="напр. Рафт B-12"></div>
    <div><label for="exp">Очаквано</label><input id="exp" type="number" inputmode="numeric" min="0"></div>
@@ -234,6 +241,42 @@ code{font-size:13px;color:var(--mut)}
  <p id="vr"></p>
  <div class="scroll"><table class="stack"><thead><tr><th>Снимка</th><th>Артикул</th><th>Локация</th><th>Очаквано</th><th>Преброено</th><th>Разлика</th><th>Контрола</th><th>Служител</th><th>Час</th><th>Отпечатък</th></tr></thead><tbody id="rows"><tr><td colspan="10">Още няма записи.</td></tr></tbody></table></div>
  <p class="note">Данните се пазят само на това устройство. Свали описа редовно. Всеки запис има отпечатък (SHA-256), свързан с предишния, така че по-късна промяна се открива с „Провери целостта“. Снимките се прерисуват, затова не носят GPS и данни за устройството.</p>
+</section>
+</div>
+
+<div id="paneR" hidden>
+<section class="w log">
+ <h2>Очакван списък</h2>
+ <p class="hint">Какво би трябвало да има: от програмата на компютъра, от разпечатка или ръкописен лист, или от стокова разписка при приемане. Сравнява се с преброеното в „Броене“ за същия клиент.</p>
+ <div class="two">
+  <div><label for="rtitle">Име на списъка</label><input id="rtitle" placeholder="напр. Инвентаризация 31.12 или Разписка №123"></div>
+  <div><label for="rtype">Повод</label><select id="rtype"><option value="inv">Инвентаризация</option><option value="recv">Приемане на стока</option><option value="check">Проверка на наличност</option></select></div>
+ </div>
+ <div class="acts">
+  <label class="file">От компютъра (CSV)<input type="file" id="rfile" accept=".csv,.txt,.xls,.xlsx,text/csv,text/plain"></label>
+  <button id="rpaste">Постави от Excel</button>
+  <button class="gr" id="rcam">Снимай документ</button>
+  <label class="file">Документ от галерията<input type="file" id="rdoc" accept="image/*"></label>
+  <button id="radd">Добави ред</button>
+ </div>
+ <div id="rpastebox" hidden>
+  <label for="rpastetext">Маркирай в Excel колоните с артикул и количество, копирай ги и ги постави тук</label>
+  <textarea id="rpastetext" rows="6"></textarea>
+  <div class="acts"><button class="gr" id="rpasteok">Добави редовете</button></div>
+ </div>
+ <p id="rst" role="status"></p>
+ <details open><summary>Списък: <span id="rcount">празен</span></summary>
+  <div class="scroll"><table class="stack"><thead><tr><th>Артикул</th><th>Код</th><th>Очаквано</th><th>Мярка</th><th></th></tr></thead><tbody id="rlist"></tbody></table></div>
+  <div class="acts"><button id="rclear">Изчисти списъка</button></div>
+ </details>
+ <h2 style="margin-top:28px">Сверка</h2>
+ <p id="rsum" class="rsum"></p>
+ <div class="acts" style="margin:0 0 12px">
+  <select id="rfilter" aria-label="Покажи"><option value="all">Всички редове</option><option value="diff">Само разликите</option></select>
+  <button id="rcsv">Сверка за Excel</button>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th>По списъка</th><th>Очаквано</th><th>Преброено</th><th>Разлика</th><th>Статус</th><th>Преброен артикул</th></tr></thead><tbody id="rrows"></tbody></table></div>
+ <p class="note">Съвпадението е по код, ако има, и по име, като се търпят дребни разлики в изписването. Различни числа в името (0,5 л и 1,5 л) се смятат за различни артикули. Където пише „провери съвпадението“, избери правилния артикул от падащото меню.</p>
 </section>
 </div>
 

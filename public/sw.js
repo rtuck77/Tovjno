@@ -1,6 +1,6 @@
 // Кеш на приложението за работа без интернет. При промяна на файловете вдигни VERSION.
-const VERSION = 'tochno-v4';
-const SHELL = ['./', 'index.html', 'app.js', 'capture.js', 'labels.js', 'config.js', 'license.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'tochno-v5';
+const SHELL = ['./', 'index.html', 'app.js', 'capture.js', 'labels.js', 'recon.js', 'match.js', 'config.js', 'license.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
