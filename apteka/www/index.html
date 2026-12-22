@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#063b2d">
 <title>Бързо броене</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css" id="css">
 </head>
 <body>
 <svg hidden>
@@ -62,7 +62,7 @@
       <div class="aim"><i></i><i></i><i></i><i></i></div>
       <label class="zone"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg><select id="zone" aria-label="Зона"></select><svg viewBox="0 0 24 24"><use href="#i-down"/></svg></label>
       <div class="camb"><button id="zoom" hidden>2×</button><button id="torch" hidden aria-label="Лампа"><svg viewBox="0 0 24 24"><use href="#i-lamp"/></svg></button><button id="camoff" aria-label="Скрий камерата"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
-      <div class="camoff" id="camtxt"><p></p><button class="line" id="camon"><svg viewBox="0 0 24 24"><use href="#i-cam"/></svg>Включи камерата</button></div>
+      <div class="camoff" id="camtxt"><p></p><button class="line" id="camon"><svg viewBox="0 0 24 24"><use href="#i-cam"/></svg>Включи камерата</button><button class="mini" id="field">Скенерът не пише?</button></div>
       <div class="flash" id="flash" role="status" aria-live="assertive"></div>
     </div>
     <p class="clock" id="clock" hidden></p>

@@ -45,7 +45,7 @@ h1{font:700 clamp(50px,8.6vw,104px)/.98 Cormorant,Georgia,serif;text-transform:u
 .zone{position:absolute;left:10px;top:10px}.zone select{appearance:none;background:none;border:0;color:#fff;min-height:46px;font-weight:700;max-width:38vw}.zone option{color:#111}
 .camb{position:absolute;right:10px;top:10px;display:flex;gap:8px}.camb .lit{background:#f0d8ab;color:#0d3527}
 .camoff{position:absolute;top:0;right:0;bottom:0;left:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#dbe9e2;text-align:center;padding:60px 16px 12px}.cam.off .camoff{display:flex}
-.flash{position:absolute;right:10px;bottom:10px;max-width:calc(100% - 20px);display:none;align-items:center;gap:.5em;padding:.6em .95em;border-radius:12px;font-weight:700;color:#fff;background:var(--green)}
+.camoff .mini{color:#b9cfc4}.flash{position:absolute;right:10px;bottom:10px;max-width:calc(100% - 20px);display:none;align-items:center;gap:.5em;padding:.6em .95em;border-radius:12px;font-weight:700;color:#fff;background:var(--green)}
 .flash.on{display:flex}.cam.off .flash{left:10px;justify-content:center}.flash.warn{background:#8a3800}.flash.err{background:var(--red)}
 .clock{background:var(--redb);color:var(--red);padding:.55em .8em;border-radius:12px;font-weight:700;font-size:.92em}
 .info{display:grid;grid-template-columns:1fr auto;gap:0 clamp(12px,2.4vw,34px);align-items:center;min-height:clamp(120px,21vh,190px)}

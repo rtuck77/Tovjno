@@ -89,7 +89,8 @@ $('zoom').onclick = async () => { try { await cam.setZoom(cam.zoom === 2 ? 1 : 2
 
 // Скенерите на Zebra, Honeywell и др. „пишат“ кода като клавиатура, накрая с Enter.
 // Клавишите се хващат от целия екран; скрито поле се ползва само в режим „скенер“, за тези, които пращат готов текст.
-const W = $('wedge'); let wt, bt, buf = '', at = 0, noField = false;
+const W = $('wedge'); let wt, bt, buf = '', at = 0, noField = true;
+try { noField = localStorage.getItem('pole') !== '1'; } catch { /* по подразбиране без поле */ }
 const QUIET = 600; // без Enter чакаме тишина, за да не приемем половин код
 const field = (e) => e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e !== W;
 const focusW = () => { if (screen === 'scan' && !camWanted && !noField && !$('dlg').open && !field(document.activeElement)) W.focus({ preventScroll: true }); };
@@ -101,7 +102,9 @@ function scanned(text) {
 }
 const fromField = () => { clearTimeout(wt); const t = W.value; W.value = ''; scanned(t); };
 const fromKeys = () => { clearTimeout(bt); const t = buf; buf = ''; scanned(t); };
-W.addEventListener('input', () => { clearTimeout(wt); wt = setTimeout(fromField, QUIET); });
+// Тишина без Enter: ако дотук кодът не е цял, чакаме още малко остатъка му.
+const quiet = (get, done, set) => () => (readCode({ text: get(), from: 'key' }).kind === 'bad' ? set(setTimeout(done, 2500)) : done());
+W.addEventListener('input', () => { clearTimeout(wt); wt = setTimeout(quiet(() => W.value, fromField, (t) => (wt = t)), QUIET); });
 document.addEventListener('keydown', (e) => {
   if (field(e.target)) return;
   const inW = e.target === W, end = e.key === 'Enter' || e.key === 'Tab', gs = e.ctrlKey && (e.key === ']' || e.code === 'BracketRight');
@@ -109,13 +112,13 @@ document.addEventListener('keydown', (e) => {
   if (end) { if (buf.length < 6) { buf = ''; return; } e.preventDefault(); e.stopPropagation(); return fromKeys(); } // Enter от скенера да не натисне бутон
   if (gs) { e.preventDefault(); if (inW) W.value += '\x1d'; else buf += '\x1d'; return; }
   if (inW || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
-  const now = performance.now(); if (now - at > QUIET) buf = '';
-  at = now; buf += e.key; if (e.key === ' ') e.preventDefault();
-  clearTimeout(bt); bt = setTimeout(fromKeys, QUIET);
+  if (e.timeStamp - at > 3000) buf = '';
+  at = e.timeStamp; buf += e.key; if (e.key === ' ') e.preventDefault();
+  clearTimeout(bt); bt = setTimeout(quiet(() => buf, fromKeys, (t) => (bt = t)), QUIET);
 }, true);
-// Ако устройството въпреки всичко покаже екранна клавиатура, отказваме се от полето.
-let full = innerHeight, wide = innerWidth;
-addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; full = innerHeight; return; } if (document.activeElement === W && innerHeight < full * 0.8) { noField = true; W.blur(); } full = Math.max(full, innerHeight); });
+// Някои скенери пращат готов текст, а не клавиши. За тях има поле, включва се от човека, защото може да извади екранната клавиатура.
+$('field').onclick = () => { noField = !noField; try { localStorage.setItem('pole', noField ? '0' : '1'); } catch { /* само за сега */ } if (noField) W.blur(); $('field').textContent = noField ? 'Скенерът не пише?' : 'Изключи полето за скенер'; focusW(); };
+if (!noField) $('field').textContent = 'Изключи полето за скенер';
 document.addEventListener('pointerup', () => setTimeout(() => { if (screen === 'scan' && document.activeElement?.tagName === 'BUTTON' && !$('dlg').open) document.activeElement.blur(); focusW(); }, 60));
 
 /* ================= Екрани ================= */

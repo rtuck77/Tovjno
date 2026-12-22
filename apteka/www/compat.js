@@ -1,5 +1,6 @@
 // За по-стари Android терминали: дребни липси се допълват, при твърде стара система се казва ясно.
 (function () {
+  if (!window.CSS || !CSS.supports('width', 'clamp(1px,2vw,3px)')) document.getElementById('css').href = 'style-old.css';
   if (!Array.prototype.findLast) Array.prototype.findLast = function (f) { for (var i = this.length - 1; i >= 0; i--) if (f(this[i], i, this)) return this[i]; };
   if (!Array.prototype.at) Array.prototype.at = function (i) { return this[i < 0 ? this.length + i : i]; };
   if (!String.prototype.replaceAll) String.prototype.replaceAll = function (a, b) { return this.split(a).join(b); };
