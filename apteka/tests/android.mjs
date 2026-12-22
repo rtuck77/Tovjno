@@ -20,7 +20,7 @@ async function connect() {
 }
 const js = async (e) => { const n = ++id, r = await new Promise((ok) => { pend.set(n, ok); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: e, awaitPromise: true, returnByValue: true, userGesture: true } })); }); if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 400)); return r.result?.result?.value; };
 const until = async (e, s = 25) => { for (let i = 0; i < s * 4; i++) { if (await js(e).catch(() => false)) return true; await wait(250); } return false; };
-const cnt = `document.querySelector('.cnt b')?.textContent`;
+const cnt = `(document.querySelector('.cnt b')||{}).textContent`;
 try {
   adb('install', '-r', apk);
   const perms = adb('shell', 'dumpsys', 'package', PK), req = perms.match(/requested permissions:([\s\S]*?)install permissions/)?.[1].match(/android\.permission\.\w+/g) ?? [];
@@ -30,7 +30,7 @@ try {
   say(await until('window.__ready===true', 40), 'Приложението тръгва без интернет. ' + (await js('navigator.userAgent')).match(/Android [\d.]+|Chrome\/\d+/g).join(', '));
   await wait(1500); shot('1-nachalo');
   await js(`document.getElementById('go').click()`);
-  say(await until(`document.getElementById('video').videoWidth>0`, 30), 'Камерата се включва: ' + (await js(`document.getElementById('video').videoWidth+'×'+document.getElementById('video').videoHeight`))); await wait(1000); shot('2-kamera');
+  const vid = await until(`document.getElementById('video').videoWidth>0`, 30); if (!vid) console.log('   ', await js(`document.getElementById('camtxt').textContent`), adb('logcat', '-d', '-t', '4000').split('\n').filter((l) => /Console|chromium.*(ERROR|CONSOLE)/i.test(l)).slice(-12).join('\n')); say(vid, 'Камерата се включва: ' + (await js(`document.getElementById('video').videoWidth+'×'+document.getElementById('video').videoHeight`))); await wait(1000); shot('2-kamera');
   // камерата на емулатора не вижда кутии: подаваме ѝ картини с истински кодове
   await js(`(()=>{const c=document.createElement('canvas');c.width=1280;c.height=720;const g=c.getContext('2d');window.__im=new Image();setInterval(()=>{g.drawImage(__im,0,0);g.fillRect(0,0,1,1)},50);const s=c.captureStream(20);navigator.mediaDevices.getUserMedia=async()=>s.clone();document.getElementById('camoff').click();__im.src=${JSON.stringify(F.none)};document.getElementById('camon').click()})()`);
   await until(`document.getElementById('video').videoWidth==1280`); await wait(800);
@@ -42,9 +42,12 @@ try {
   await js(`__im.src=${JSON.stringify(F.none)}`); await wait(2200); await js(`__im.src=${JSON.stringify(F.A)}`);
   say((await until(`document.getElementById('flash').textContent.includes('Вече сканирана')`)) && (await js(cnt)) === '1', 'Повторно показана кутия се хваща и не се добавя'); shot('4-povtorna');
   // истински натискания на клавиши, както ги праща скенер
-  await js(`document.getElementById('camoff').click()`); await wait(600);
-  adb('shell', 'input', 'text', `01${F.gA}17270200${'10L2041'}21SN5512`); adb('shell', 'input', 'keyevent', '66');
-  say(await until(`${cnt}=='2'`, 12), 'Код от скенер (като клавиатура) се брои'); shot('5-skener');
+  const type = (c) => { adb('shell', 'input', 'text', c); adb('shell', 'input', 'keyevent', '66'); }, kb = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'));
+  type(`01${F.gA}1727020010L204121SN5512`);
+  say(await until(`${cnt}=='2'`, 12), 'Код от скенер се брои, докато камерата работи'); await wait(1200); shot('5-skener');
+  say(!kb(), 'Екранната клавиатура не изскача'); console.log('   фокус:', await js(`document.activeElement.id||document.activeElement.tagName`), 'съобщение:', await js(`document.getElementById('flash').textContent`));
+  type(`01${F.gA}1727020010L204121SN5513`);
+  say(await until(`${cnt}=='3'`, 12), 'Втори код от скенер, в режим „скенер“'); await wait(1200); say(!kb(), 'Клавиатурата пак не изскача'); shot('5b-skener');
   await js(`document.getElementById('ready').click()`); say(await until(`location.hash=='#check'`), '„Готово“: втората сметка съвпада'); await wait(500); shot('6-proverka');
   await js(`location.hash='result'`); await wait(500); await js(`document.getElementById('save').click()`);
   await wait(3500); shot('7-otchet');
@@ -52,9 +55,9 @@ try {
   const ls = (() => { try { return adb('shell', 'ls "/sdcard/Documents/Barzo broene/"').trim(); } catch { return ''; } })();
   say(/\.xlsx/.test(ls), 'Отчетът е записан в Документи: ' + ls); if (ls) fs.writeFileSync(`${out}/otchet.xlsx`, x('adb', ['exec-out', `cat "/sdcard/Documents/Barzo broene/${ls.split('\n')[0]}"`], { maxBuffer: 1e8 }));
   ws.close(); adb('shell', 'am', 'force-stop', PK); await wait(1000); adb('shell', 'am', 'start', '-n', `${PK}/.MainActivity`); await connect(); await until('window.__ready===true', 40); await js(`location.hash='scan'`);
-  say(await until(`${cnt}=='2'`, 12), 'След спиране и пускане преброеното е на място');
+  say(await until(`${cnt}=='3'`, 12), 'След спиране и пускане преброеното е на място');
   await js(`document.getElementById('camoff').click();document.getElementById('dlg').close()`).catch(() => {});
-  adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'wm', 'size', '1600x2560'); adb('shell', 'wm', 'density', '320'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '1'); await wait(3500); shot('8-tablet');
+  adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'); adb('shell', 'wm', 'size', '1600x2560'); adb('shell', 'wm', 'density', '320'); adb('shell', 'settings', 'put', 'system', 'user_rotation', '1'); await wait(3500); shot('8-tablet'); await js(`location.hash='scan'`); await wait(1500); shot('9-tablet-scan');
 } catch (e) { say(false, 'ГРЕШКА: ' + e.message); try { shot('greshka'); fs.writeFileSync(`${out}/logcat.txt`, adb('logcat', '-d', '-t', '1500')); } catch { /* нищо */ } }
 fs.writeFileSync(`${out}/rezultat.txt`, log.join('\n') + '\n');
 process.exit(log.some((l) => l.startsWith('НЕ')) ? 1 : 0);

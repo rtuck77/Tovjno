@@ -27,7 +27,7 @@ with sync_playwright() as p:
         c=b.new_context(viewport={'width':w,'height':h},locale='bg-BG',accept_downloads=True,**k); q=c.new_page(); q.on('pageerror',lambda e:errs.append(str(e)) if VEN or 'vendor' not in str(e) else None); q.on('requestfailed',lambda r:errs.append('req '+r.url) if 'vendor' not in r.url else None); q.goto(U); wf(q,'window.__ready'); return q
     q=page(1180,787)
     def scan(s,pg=None):
-        (pg or q).evaluate("s=>{const w=document.getElementById('wedge');w.value=s;w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}",s)
+        (pg or q).evaluate("s=>{const w=document.getElementById('wedge');w.value=s;w.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))}",s)
     def shot(n,pg=None): (pg or q).wait_for_timeout(150); (pg or q).screenshot(path=f'{OUT}/{n}.png')
     cnt=lambda pg=None:(pg or q).inner_text('.cnt b').replace('\xa0','')
     shot('1-nachalo'); q.click('#go'); q.wait_for_selector('#scan.on')
@@ -62,6 +62,10 @@ with sync_playwright() as p:
     q.click('nav [data-go=home]'); q.click('#fresh'); q.click('text=Започни ново'); q.wait_for_selector('.info.empty')
     # ръчно с баркод, без списък, грешна цифра
     q.click('#manual'); q.fill('#q',A[1:-1]+str((int(A[-1])+1)%10)); assert 'грешна' in q.inner_text('#pk'); q.fill('#q',A[1:]); q.click('[data-g]'); q.fill('#nm','Сироп'); q.fill('#v','60'); q.click('#db .solid'); assert q.is_visible('#ve'); q.click('#db .solid'); wf(q,"document.querySelector('.cnt b')?.textContent=='60'"); assert 'Сироп' in q.inner_text('.pn')
+    # истински клавиши: скенер с Enter, докато фокусът е върху бутон; Enter не бива да го натисне
+    q.focus('#ready'); q.keyboard.type(code(A,'KB1').replace('\x1d',''),delay=4); q.keyboard.press('Enter'); wf(q,"document.querySelector('.cnt b')?.textContent=='61'"); assert q.is_visible('#scan')
+    q.focus('#ready'); q.keyboard.type('01'+A+'17270200'+'10L1',delay=4); q.keyboard.press('Control+]'); q.keyboard.type('21KB2',delay=4); wf(q,"document.querySelector('.cnt b')?.textContent=='62'"); assert 'KB2' in q.inner_text('.pm')
+    q.click('#manual'); q.evaluate("document.activeElement.blur()"); q.keyboard.type(code(A,'KB3').replace('\x1d',''),delay=4); q.keyboard.press('Enter'); q.wait_for_timeout(900); q.keyboard.press('Escape'); assert cnt()=='62'
     q.click('nav [data-go=home]'); q.wait_for_selector('#old',state='visible')
     for n,w,h in [('telefon',393,786),('terminal',360,592),('legnal',800,360)]:
         m=page(w,h,has_touch=True,device_scale_factor=2); m.click('#go'); shot(f'{n}-0',m); m.evaluate("document.getElementById('camoff').click()") if False else None

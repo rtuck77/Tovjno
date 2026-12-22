@@ -3,7 +3,8 @@
 @font-face{font-family:Cormorant;src:url(vendor/fonts/cormorant-cyrillic.woff2) format("woff2");font-weight:700;unicode-range:U+0301,U+0400-045F}
 @font-face{font-family:Cormorant;src:url(vendor/fonts/cormorant-latin.woff2) format("woff2");font-weight:700;unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:Digits;src:url(vendor/fonts/inter-latin.woff2) format("woff2");font-weight:100 900}
-:root{--deep:#063b2d;--green:#00603f;--ink:#152a22;--soft:#456055;--line:#c9dcd3;--tint:#f0f6f3;--amber:#ab4500;--amberb:#fff0da;--red:#a61e2d;--redb:#fde9eb;--gold:#f0d8ab;--pad:clamp(14px,3vw,34px);--r:clamp(12px,1.6vw,18px)}
+:root{--deep:#063b2d;--green:#00603f;--ink:#152a22;--soft:#456055;--line:#c9dcd3;--tint:#f0f6f3;--amber:#ab4500;--amberb:#fff0da;--red:#a61e2d;--redb:#fde9eb;--gold:#f0d8ab;--pad:14px;--r:12px}
+@supports (width:clamp(1px,2vw,3px)){:root{--pad:clamp(14px,3vw,34px);--r:clamp(12px,1.6vw,18px)}}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:#fff}
@@ -97,3 +98,5 @@ dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#021
 @media (max-width:400px){header .seal{display:none}header .line{padding:0 .7em;font-size:.85em}.cnt{min-width:84px;padding-left:10px}.cnt b{font-size:50px}.cnt b.l{font-size:30px}.scanm .big{font-size:.95em;padding:0 .2em;gap:.4em}.pe{gap:4px 8px}.mini{padding:0}.camoff{padding-top:56px}.pm{font-size:.9em}}
 @media (min-width:560px) and (max-height:480px){.scanm{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px 14px}.cam{grid-row:1/3;min-height:0}.clock{grid-column:1/-1;order:-1}header{padding:3px var(--pad)}h2{font-size:26px}.seal{width:34px}header .line{min-height:40px}nav button{min-height:46px;flex-direction:row;font-size:12px;gap:5px;white-space:nowrap}.info{min-height:0;overflow:auto;font-size:14.5px}.pn{font-size:1.2em}.pm{margin:.1em 0 .25em}.mini{min-height:36px}.cnt b{font-size:52px}.cnt b.l{font-size:34px}.cnt{min-width:90px;padding-left:12px}.scanm .big{min-height:48px;font-size:1em}.camoff{padding:54px 8px 4px;gap:6px;font-size:13.5px}.camoff .line{min-height:40px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* WebView преди 2020 г.: няма разстояния между елементите в ред и пропорции */
+@supports not (aspect-ratio:1){button svg,.off svg,.chip svg,.flash svg,.zone svg,.sq span svg,.how h3 svg,.rep svg{margin-right:.45em}header>*{margin-right:10px}.scanm>*,.covtext>*,#db>*,#res>*{margin-bottom:10px}.pm>*,.pe>*{margin-right:12px}.seal,.card>i{width:44px;height:44px}.aim{width:62%;max-width:230px;height:62%}.dh button svg,.camb svg{margin:0}nav svg{margin:0!important}h1{font-size:54px}}

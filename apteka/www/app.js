@@ -87,22 +87,36 @@ $('camon').onclick = () => { wake(); camWanted = true; $('camtxt').querySelector
 $('torch').onclick = async (e) => { try { await cam.setTorch(!cam.torch); e.currentTarget?.classList.toggle('lit', cam.torch); $('torch').classList.toggle('lit', cam.torch); } catch { $('torch').hidden = true; } };
 $('zoom').onclick = async () => { try { await cam.setZoom(cam.zoom === 2 ? 1 : 2); $('zoom').classList.toggle('lit', cam.zoom === 2); } catch { $('zoom').hidden = true; } };
 
-// Скенерите на Zebra, Honeywell и др. „пишат“ кода като клавиатура.
-const W = $('wedge'); let wt;
-const focusW = () => { if (screen === 'scan' && !$('dlg').open && document.activeElement?.tagName !== 'SELECT') W.focus({ preventScroll: true }); };
-const wedge = () => {
-  clearTimeout(wt); const text = W.value; W.value = '';
+// Скенерите на Zebra, Honeywell и др. „пишат“ кода като клавиатура, накрая с Enter.
+// Клавишите се хващат от целия екран; скрито поле се ползва само в режим „скенер“, за тези, които пращат готов текст.
+const W = $('wedge'); let wt, bt, buf = '', at = 0, noField = false;
+const QUIET = 600; // без Enter чакаме тишина, за да не приемем половин код
+const field = (e) => e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e !== W;
+const focusW = () => { if (screen === 'scan' && !camWanted && !noField && !$('dlg').open && !field(document.activeElement)) W.focus({ preventScroll: true }); };
+function scanned(text) {
   if (text.trim().length < 6) return;
-  if (camWanted) { camWanted = false; cam.stop(); camState('user'); }
-  wake(); handle(readCode({ text, from: 'key' }), 'key');
-};
-W.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); wedge(); }
-  else if (e.ctrlKey && (e.key === ']' || e.code === 'BracketRight')) { e.preventDefault(); W.value += '\x1d'; }
-});
-W.addEventListener('input', () => { clearTimeout(wt); wt = setTimeout(wedge, 220); });
-document.addEventListener('pointerup', () => setTimeout(focusW, 60));
-document.addEventListener('keydown', (e) => { if (e.target !== W && !$('dlg').open && screen === 'scan' && e.key.length === 1) { W.focus(); } });
+  if (screen !== 'scan' || $('dlg').open) { beep(false); return; }
+  if (camWanted) { camWanted = false; cam.stop(); camState('user'); focusW(); }
+  handle(readCode({ text, from: 'key' }), 'key');
+}
+const fromField = () => { clearTimeout(wt); const t = W.value; W.value = ''; scanned(t); };
+const fromKeys = () => { clearTimeout(bt); const t = buf; buf = ''; scanned(t); };
+W.addEventListener('input', () => { clearTimeout(wt); wt = setTimeout(fromField, QUIET); });
+document.addEventListener('keydown', (e) => {
+  if (field(e.target)) return;
+  const inW = e.target === W, end = e.key === 'Enter' || e.key === 'Tab', gs = e.ctrlKey && (e.key === ']' || e.code === 'BracketRight');
+  if (end && inW) { e.preventDefault(); return fromField(); }
+  if (end) { if (buf.length < 6) { buf = ''; return; } e.preventDefault(); e.stopPropagation(); return fromKeys(); } // Enter от скенера да не натисне бутон
+  if (gs) { e.preventDefault(); if (inW) W.value += '\x1d'; else buf += '\x1d'; return; }
+  if (inW || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+  const now = performance.now(); if (now - at > QUIET) buf = '';
+  at = now; buf += e.key; if (e.key === ' ') e.preventDefault();
+  clearTimeout(bt); bt = setTimeout(fromKeys, QUIET);
+}, true);
+// Ако устройството въпреки всичко покаже екранна клавиатура, отказваме се от полето.
+let full = innerHeight, wide = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; full = innerHeight; return; } if (document.activeElement === W && innerHeight < full * 0.8) { noField = true; W.blur(); } full = Math.max(full, innerHeight); });
+document.addEventListener('pointerup', () => setTimeout(() => { if (screen === 'scan' && document.activeElement?.tagName === 'BUTTON' && !$('dlg').open) document.activeElement.blur(); focusW(); }, 60));
 
 /* ================= Екрани ================= */
 let screen = 'home';
@@ -266,7 +280,7 @@ $('load').onclick = () => $('file').click();
 $('file').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { const sh = await readFile(await f.arrayBuffer(), f.name); if (!sh.length || !sh.some((s) => s.grid.length)) throw new Error('Файлът е празен.'); preview(sh, sh.reduce((b, s, i) => (s.grid.length > sh[b].grid.length ? i : b), 0)); }
+  try { const sh = await readFile(await new Response(f).arrayBuffer(), f.name); if (!sh.length || !sh.some((s) => s.grid.length)) throw new Error('Файлът е празен.'); preview(sh, sh.reduce((b, s, i) => (s.grid.length > sh[b].grid.length ? i : b), 0)); }
   catch (x) { ask('Списъкът не се отвори', `<p>${esc(x.message)}</p>`, []); }
 };
 function preview(sh, k, over) {
