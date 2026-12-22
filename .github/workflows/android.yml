@@ -6,6 +6,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ["apteka/**", ".github/workflows/apteka.yml"]
   workflow_dispatch:
     inputs:
       api_base:

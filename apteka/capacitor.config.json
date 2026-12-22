@@ -1,0 +1,7 @@
+{
+  "appId": "bg.tochno.broene",
+  "appName": "Бързо броене",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" },
+  "android": { "backgroundColor": "#063b2d", "allowMixedContent": false }
+}

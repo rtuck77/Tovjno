@@ -1,0 +1,109 @@
+# „Бързо броене“: APK за аптеки, без достъп до интернет.
+# Готовият файл и резултатите от проверките отиват в клон „apk-apteka“.
+name: Build APK Apteka
+
+on:
+  push:
+    branches: [main]
+    paths: ["apteka/**", ".github/workflows/apteka.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  RUN_NUMBER: ${{ github.run_number }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apteka } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      - name: Тестове на сметките
+        run: node --test tests/*.test.mjs
+
+      - name: Сглобяване
+        run: npm install --no-audit --no-fund && node scripts/build.mjs && ls -la dist dist/vendor/*
+
+      - name: Екрани и камера
+        run: |
+          pip install -q playwright opencv-python-headless numpy reportlab openpyxl
+          playwright install --with-deps chromium > /dev/null
+          mkdir -p out/ekrani
+          python tests/ui.py out/ekrani "$PWD/dist"
+          python tests/camera.py dist out/ekrani | tee out/kamera.txt; test ${PIPESTATUS[0]} -eq 0
+          python tests/scene.py out/fixtures.json
+
+      - name: Android проект
+        run: |
+          npx cap add android
+          node scripts/android.mjs
+          npx cap sync android
+          mkdir -p ~/.android && cp scripts/test.keystore ~/.android/debug.keystore
+
+      - name: APK
+        working-directory: apteka/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q && cp app/build/outputs/apk/debug/app-debug.apk ../out/barzo-broene.apk
+
+      - name: Няма достъп до интернет
+        run: |
+          A=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $A/aapt2 dump permissions out/barzo-broene.apk | tee out/razreshenia.txt
+          ! grep -E "INTERNET|ACCESS_NETWORK_STATE" out/razreshenia.txt
+          $A/apksigner verify --print-certs out/barzo-broene.apk | head -3
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: apteka, path: apteka/out }
+
+  android:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: { api: [29, 34] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: apteka, path: out }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Проверка на Android ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 25
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: node apteka/tests/android.mjs out/barzo-broene.apk out/fixtures.json android-${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "android-${{ matrix.api }}", path: "android-${{ matrix.api }}" }
+
+  publish:
+    needs: [build, android]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - name: Клон apk-apteka
+        env: { TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          cd all && mv apteka/* . && rm -rf apteka fixtures.json
+          echo "Построено от ${GITHUB_SHA} на $(date -u +%Y-%m-%dT%H:%MZ), версия 1.0.${GITHUB_RUN_NUMBER}" > BUILD.txt
+          git init -q -b apk-apteka && git add . && git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "APK ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk-apteka

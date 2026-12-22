@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#063b2d">
+<title>Бързо броене</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+<defs>
+<g id="i-off"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></g>
+<g id="i-scan"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></g>
+<g id="i-list"><path d="M13 5h8M13 12h8M13 19h8M3 17l2 2 4-4M3 7l2 2 4-4"/></g>
+<g id="i-clip"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/></g>
+<g id="i-book"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></g>
+<g id="i-home"><path d="M15 21v-8H9v8M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g>
+<g id="i-up"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v5h6M12 12v6M15 15l-3-3-3 3"/></g>
+<g id="i-key"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></g>
+<g id="i-ok"><path d="M20 6L9 17l-5-5"/></g>
+<g id="i-okc"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></g>
+<g id="i-warn"><path d="M21.7 18l-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3zM12 9v4M12 17h.01"/></g>
+<g id="i-pin"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></g>
+<g id="i-down"><path d="M6 9l6 6 6-6"/></g>
+<g id="i-right"><path d="M9 18l6-6-6-6"/></g>
+<g id="i-arrow"><path d="M5 12h14M12 5l7 7-7 7"/></g>
+<g id="i-box"><path d="M21 10V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l2-1.1M3.3 7L12 12l8.7-5M12 22V12M7.5 4.3l9 5.1M16 17h6"/></g>
+<g id="i-cal"><path d="M16 14v2.2l1.6 1M16 2v4M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M3 10h5M8 2v4"/><circle cx="16" cy="16" r="6"/></g>
+<g id="i-dup"><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2M12.5 12.5l5 5M17.5 12.5l-5 5"/><rect x="8" y="8" width="14" height="14" rx="2"/></g>
+<g id="i-q"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></g>
+<g id="i-save"><path d="M12 15V3M7 10l5 5 5-5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></g>
+<g id="i-share"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></g>
+<g id="i-file"><path d="M20 14V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h5M14 2v5h6M14 19l2 2 5-5"/></g>
+<g id="i-find"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></g>
+<g id="i-undo"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></g>
+<g id="i-x"><path d="M18 6L6 18M6 6l12 12"/></g>
+<g id="i-lamp"><path d="M9 18h6M10 22h4M15 14c.2-1 .7-1.7 1.5-2.5A5 5 0 0 0 18 8 6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5"/></g>
+<g id="i-cam"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></g>
+<g id="i-lock"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></g>
+</defs>
+</svg>
+
+<section id="home" class="screen cover">
+  <div class="covtext">
+    <p class="off"><svg viewBox="0 0 24 24"><use href="#i-off"/></svg>Офлайн</p>
+    <p class="kick">Инвентаризация в аптека</p>
+    <h1>Бързо<br>броене</h1>
+    <p class="lead">Един човек сканира кутиите, проверява ги и запазва отчета.</p>
+    <p class="cur" id="cur"></p>
+    <div class="covbtn"><button class="gold" id="go"><span>Започни броене</span><svg viewBox="0 0 24 24"><use href="#i-arrow"/></svg></button><button class="ghost" data-go="help"><svg viewBox="0 0 24 24"><use href="#i-book"/></svg>Инструкции</button></div>
+    <div class="covbtn small"><button class="ghost" id="fresh" hidden>Ново броене</button><button class="ghost" id="old" hidden>Предишни броения</button></div>
+  </div>
+</section>
+
+<section id="scan" class="screen">
+  <header><i class="seal"><svg viewBox="0 0 24 24"><use href="#i-scan"/></svg></i><h2>Сканирай</h2><span class="sp"></span><button class="line" id="load"><svg viewBox="0 0 24 24"><use href="#i-up"/></svg>Зареди списък</button><span class="prog" id="prog"></span><span class="off"><svg viewBox="0 0 24 24"><use href="#i-off"/></svg><b>Офлайн</b></span></header>
+  <main class="scanm">
+    <div class="cam" id="cam">
+      <video id="video" muted playsinline></video>
+      <div class="aim"><i></i><i></i><i></i><i></i></div>
+      <label class="zone"><svg viewBox="0 0 24 24"><use href="#i-pin"/></svg><select id="zone" aria-label="Зона"></select><svg viewBox="0 0 24 24"><use href="#i-down"/></svg></label>
+      <div class="camb"><button id="zoom" hidden>2×</button><button id="torch" hidden aria-label="Лампа"><svg viewBox="0 0 24 24"><use href="#i-lamp"/></svg></button><button id="camoff" aria-label="Скрий камерата"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+      <div class="camoff" id="camtxt"><p></p><button class="line" id="camon"><svg viewBox="0 0 24 24"><use href="#i-cam"/></svg>Включи камерата</button></div>
+      <div class="flash" id="flash" role="status" aria-live="assertive"></div>
+    </div>
+    <p class="clock" id="clock" hidden></p>
+    <div class="info" id="info"></div>
+    <div class="two"><button class="line big" id="manual"><svg viewBox="0 0 24 24"><use href="#i-key"/></svg>Въведи ръчно</button><button class="solid big" id="ready"><svg viewBox="0 0 24 24"><use href="#i-ok"/></svg>Готово</button></div>
+  </main>
+  <input id="wedge" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" tabindex="-1" aria-hidden="true">
+</section>
+
+<section id="check" class="screen">
+  <header><i class="seal"><svg viewBox="0 0 24 24"><use href="#i-list"/></svg></i><h2>За проверка</h2><span class="sp"></span><span class="off"><svg viewBox="0 0 24 24"><use href="#i-off"/></svg><b>Офлайн</b></span></header>
+  <main id="issues"></main>
+</section>
+
+<section id="result" class="screen">
+  <header><i class="seal"><svg viewBox="0 0 24 24"><use href="#i-clip"/></svg></i><h2>Резултат</h2><span class="sp"></span><span class="off"><svg viewBox="0 0 24 24"><use href="#i-off"/></svg><b>Офлайн</b></span></header>
+  <main id="res"></main>
+</section>
+
+<section id="help" class="screen">
+  <header><i class="seal"><svg viewBox="0 0 24 24"><use href="#i-book"/></svg></i><h2>Инструкции</h2><span class="sp"></span><span class="off"><svg viewBox="0 0 24 24"><use href="#i-off"/></svg><b>Офлайн</b></span></header>
+  <main class="help">
+    <div class="zero"><small>За една кутия</small><b>0</b><strong>докосвания</strong><hr><strong>1 сканиране</strong><span>За всеки нов код</span></div>
+    <div class="how">
+      <h3><svg viewBox="0 0 24 24"><use href="#i-up"/></svg>Преди броенето</h3><p>Зареди списъка от аптечната програма (Excel или CSV) и избери зона. Може и без списък. Натисни „Готово“ след последната кутия.</p>
+      <h3><svg viewBox="0 0 24 24"><use href="#i-scan"/></svg>Сканирай квадратния код</h3><p>Той носи партида, срок и сериен номер. Затова една кутия не може да се преброи два пъти. Изчакай „Сканирано“, преди да покажеш следващата.</p>
+      <h3><svg viewBox="0 0 24 24"><use href="#i-key"/></svg>Кутия само с обикновен баркод</h3><p>Брои се веднъж. За следващите еднакви кутии натисни „+1“ или въведи общия брой. Срока провери с очи.</p>
+      <h3><svg viewBox="0 0 24 24"><use href="#i-find"/></svg>Къде може да сгрешиш</h3><p>Може да пропуснеш кутия на задния ред. Програмата няма как да види това, което не е сканирано.</p>
+      <h3><svg viewBox="0 0 24 24"><use href="#i-lock"/></svg>Данните</h3><p>Програмата няма разрешение за интернет. Всичко стои на това устройство, докато ти не запазиш или споделиш отчет. Ако изтриеш програмата, данните също се изтриват.</p>
+      <p class="ver" id="ver"></p>
+    </div>
+  </main>
+</section>
+
+<nav id="nav"><button data-go="home"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg><span>Начало</span></button><button data-go="scan"><svg viewBox="0 0 24 24"><use href="#i-scan"/></svg><span>Сканирай</span></button><button data-go="check"><svg viewBox="0 0 24 24"><use href="#i-list"/></svg><span>За проверка</span><em id="badge"></em></button><button data-go="result"><svg viewBox="0 0 24 24"><use href="#i-clip"/></svg><span>Резултат</span></button><button data-go="help"><svg viewBox="0 0 24 24"><use href="#i-book"/></svg><span>Инструкции</span></button></nav>
+
+<dialog id="dlg"><div class="dh"><h3 id="dt"></h3><button id="dx" aria-label="Затвори"><svg viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div><div id="db"></div></dialog>
+<input type="file" id="file" hidden>
+<script src="compat.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
